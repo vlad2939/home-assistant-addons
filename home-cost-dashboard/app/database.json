@@ -2,6 +2,22 @@
   "rawData": [
     {
       "AN": 2026,
+      "LUNA": 10,
+      "IMPOZIT": 0,
+      "CURENT_Cost": 257.43,
+      "CURENT_KWh": 232,
+      "GAZE_Parter_Cost": 85.55,
+      "GAZE_Parter_KWh": 281,
+      "GAZE_Etaj_Cost": 39.08,
+      "GAZE_Etaj_KWh": 120,
+      "APA_Cost": 124.06,
+      "APA_m3": 8,
+      "Internet": 129.58,
+      "GUNOI": 27.61,
+      "Telefon": 0
+    },
+	{
+      "AN": 2026,
       "LUNA": 9,
       "IMPOZIT": 0,
       "CURENT_Cost": 245,
