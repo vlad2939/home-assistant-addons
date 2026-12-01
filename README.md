@@ -81,7 +81,7 @@ Detalii:
 
 - folder: `home-cost-dashboard`;
 - slug: `homecost`;
-- versiune: `1.4.1`;
+- versiune: `2026.11.0`;
 - ingress: activ;
 - port intern: `3000`;
 - port extern implicit: `3040`;
