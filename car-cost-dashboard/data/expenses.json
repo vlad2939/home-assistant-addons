@@ -568,5 +568,15 @@
     "costLei": 200.0,
     "odometerKm": null,
     "notes": ""
+  },
+  {
+    "id": "expenses_1796419248559_42962",
+    "date": "2026-12-03",
+    "category": "Service",
+    "product": "conducta acuator ambreiaj",
+    "type": "inlocuire",
+    "costLei": 494.34,
+    "odometerKm": null,
+    "notes": ""
   }
 ]
