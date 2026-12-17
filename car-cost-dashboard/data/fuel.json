@@ -1042,5 +1042,53 @@
     "kmSinceLastFill": 602.0,
     "consumptionPer100Km": 6.15,
     "notes": ""
+  },
+  {
+    "id": "fuel_1794334643751_55ry3s",
+    "date": "2026-11-06",
+    "station": "Rompetrol",
+    "costLei": 375,
+    "priceLeiPerLiter": 9.93,
+    "liters": 38,
+    "odometerKm": 53555,
+    "kmSinceLastFill": 512,
+    "consumptionPer100Km": 7.42,
+    "notes": ""
+  },
+  {
+    "id": "fuel_1795020197246_7533a",
+    "date": "2026-11-18",
+    "station": "Rompetrol",
+    "costLei": 266.45,
+    "priceLeiPerLiter": 9.3,
+    "liters": 29,
+    "odometerKm": 53927,
+    "kmSinceLastFill": 372,
+    "consumptionPer100Km": 7.8,
+    "notes": ""
+  },
+  {
+    "id": "fuel_1796494276427_e5b38",
+    "date": "2026-12-04",
+    "station": "Rompetrol",
+    "costLei": 359.6,
+    "priceLeiPerLiter": 8.99,
+    "liters": 40,
+    "odometerKm": 54450,
+    "kmSinceLastFill": 523,
+    "consumptionPer100Km": 7.65,
+    "notes": ""
+  },
+  {
+    "id": "fuel_1797288533032_6f8b3",
+    "date": "2026-12-15",
+    "station": "Rompetrol",
+    "costLei": 325.26,
+    "priceLeiPerLiter": 8.98,
+    "liters": 36,
+    "odometerKm": 54975,
+    "kmSinceLastFill": 525,
+    "consumptionPer100Km": 6.86,
+    "notes": ""
   }
 ]
