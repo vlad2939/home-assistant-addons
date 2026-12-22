@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.4
+- Android 12+ (`.apk`): adăugat serviciu nativ în fundal (**Foreground Service `remoteMessaging`** cu OkHttp WebSocket keep-alive) care menține telefonul **Online** permanent chiar și cu ecranul stins și afișează notificări Android reale la mesaje/fișiere noi, plus toggle dedicat în Setări și scurtătură către setările de baterie Android.
+
 ## 1.0.3
 - Remediere Android: eliminată adresa implicită greșită `http://localhost` (Capacitor) și implementată **descoperirea automată a serverului în LAN** (verifică `hass`, `hass.local`, `homeassistant.local` și scanează rapid subrețeaua Wi-Fi locală pe portul `8095` în ~1–2 secunde).
 - Adăugat butonul **Caută LAN** atât la prima pornire, cât și în **Setări** (disponibil pe Android și Windows).

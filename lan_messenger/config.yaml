@@ -1,6 +1,6 @@
 name: "Lan Messenger"
 description: "Chat 1-la-1 în timp real și transfer rapid de fișiere în rețeaua locală (până la 5 GB)."
-version: "1.0.3"
+version: "1.0.4"
 slug: "lan_messenger"
 url: "https://github.com/vlad2939/home-assistant-addons"
 init: false
