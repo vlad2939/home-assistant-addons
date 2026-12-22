@@ -4,7 +4,7 @@ export type AccentColor = 'cobalt' | 'teal' | 'amber' | 'indigo' | 'rose';
 export type MessageStatus = 'sent' | 'delivered' | 'read';
 export type MessageType = 'text' | 'file';
 export type FileCategory = 'document' | 'image' | 'video' | 'archive' | 'other';
-export type TransferStatus = 'uploading' | 'ready' | 'downloading' | 'downloaded' | 'expired' | 'cancelled' | 'failed';
+export type TransferStatus = 'uploading' | 'paused' | 'ready' | 'downloading' | 'downloaded' | 'expired' | 'cancelled' | 'failed';
 export interface DeviceInfo {
     id: string;
     displayName: string;
@@ -56,6 +56,17 @@ export interface ChatMessage {
     createdAt: number;
     deliveredAt: number | null;
     readAt: number | null;
+    editedAt: number | null;
+}
+export interface StorageStatsResponse {
+    dbSizeBytes: number;
+    uploadsSizeBytes: number;
+    uploadsFileCount: number;
+    partialUploadCount: number;
+    expiredCount: number;
+    totalMessages: number;
+    totalDevices: number;
+    retentionDays: number;
 }
 export interface HealthResponse {
     ok: boolean;
@@ -112,6 +123,10 @@ export type ClientWsEvent = {
     type: 'message:delete';
     messageId: string;
 } | {
+    type: 'message:edit';
+    messageId: string;
+    body: string;
+} | {
     type: 'conversation:clear';
     peerId: string;
 } | {
@@ -153,6 +168,12 @@ export type ServerWsEvent = {
     type: 'message:deleted';
     conversationKey: string;
     messageId: string;
+} | {
+    type: 'message:edited';
+    conversationKey: string;
+    messageId: string;
+    body: string;
+    editedAt: number;
 } | {
     type: 'conversation:cleared';
     conversationKey: string;

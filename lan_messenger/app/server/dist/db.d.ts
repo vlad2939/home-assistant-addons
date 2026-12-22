@@ -66,6 +66,20 @@ export declare class LanDatabase {
         downloadedAt?: number | null;
     }): StoredTransferRecord | null;
     listExpiredOrStaleTransfers(now: number, staleUploadBefore: number): StoredTransferRecord[];
+    listActiveStorageFileNames(): Set<string>;
+    getCountsForStats(): {
+        totalMessages: number;
+        totalDevices: number;
+        partialUploadCount: number;
+        expiredCount: number;
+    };
+    editMessage(messageId: string, requesterId: string, newBody: string, now: number): {
+        conversationKey: string;
+        senderId: string;
+        recipientId: string;
+        body: string;
+        editedAt: number;
+    } | null;
     deleteMessage(messageId: string, requesterId: string): {
         conversationKey: string;
         senderId: string;

@@ -49,7 +49,7 @@ https://github.com/vlad2939/home-assistant-addons
 | YT Downloader | `yt-downloader-addon` | `yt_downloader` | `4.0.4` | Da | `3000` | Stabil |
 | Gustos | `gustos` | `gustos` | `2.0.1` | Nu | `8099` | Stabil |
 | File Server | `file_server` | `file_server` | `2.5.0` | Nu | `8085` | Stabil |
-| Lan Messenger | `lan_messenger` | `lan_messenger` | `1.0.5` | Da | `8095` | Nou |
+| Lan Messenger | `lan_messenger` | `lan_messenger` | `1.1.0` | Da | `8095` | Nou |
 
 Legendă:
 
@@ -112,7 +112,7 @@ Detalii:
 
 - folder: `ha-webserver`;
 - slug: `full_web_server`;
-- versiune: `1.0.5`;
+- versiune: `1.1.0`;
 - ingress: activ;
 - port intern: `80`;
 - port extern implicit: `8080`;
@@ -127,7 +127,7 @@ Detalii:
 
 - folder: `ha-wordpress-addon`;
 - slug: `wordpress_full`;
-- versiune: `1.0.5`;
+- versiune: `1.1.0`;
 - port intern: `80`;
 - port extern implicit: `8090`;
 - folder WordPress: `/share/wordpress`;
@@ -210,12 +210,12 @@ Detalii:
 
 - folder: `lan_messenger`;
 - slug: `lan_messenger`;
-- versiune: `1.0.5`;
+- versiune: `1.1.0`;
 - ingress: activ (disponibil și direct din bara laterală Home Assistant);
 - port intern: `8095`;
 - port extern implicit: `8095`;
 - date persistente: `/data/lan_messenger.db` (SQLite) și `/data/uploads` (stocare temporară cu ștergere automată imediat după descărcare și expirare de siguranță configurabilă, implicit 7 zile);
-- funcționalități: chat 1-la-1 prin WebSocket (Reply, indicator „scrie...”, confirmări ✓/✓✓), transfer streaming fișiere până la 5 GB (documente, poze, video, arhive), management complet al clienților/dispozitivelor (eliminare clienți offline sau individuali), meniu contextual custom, teme Obsidian Dark & Ceramic Light cu 5 culori de accent;
+- funcționalități: chat 1-la-1 prin WebSocket (Reply, editare mesaj cu marcaj „editat”, indicator „scrie...”, confirmări ✓/✓✓), transfer streaming fișiere până la 5 GB cu reluare la întrerupere (Resume upload/download), indicator spațiu NUC + curățare rapidă, management complet al clienților/dispozitivelor, meniu contextual custom, teme Obsidian Dark & Ceramic Light cu 5 culori de accent;
 - fișiere principale: `app/server/`, `app/shared/`, `app/public/`, `icon.png`, `logo.png`, `config.yaml`, `Dockerfile`, `run.sh`, `DOCS.md`, `CHANGELOG.md`.
 
 Adresa de acces în rețeaua locală: `http://IP-UL-HOME-ASSISTANT:8095`.

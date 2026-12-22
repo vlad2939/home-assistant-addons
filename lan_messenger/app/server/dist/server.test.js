@@ -99,6 +99,17 @@ test('Lan Messenger Server — 1-to-1 chat, reply, typing, receipts, and file st
         assert.equal(replyEvt.type, 'message:new');
         assert.equal(replyEvt.message.replyTo?.id, firstMsgEvent.message.id);
         assert.equal(replyEvt.message.replyTo?.body, 'Salut de pe Windows!');
+        // Edit sent message from A -> B receives message:edited with editedAt
+        const editOnB = waitForEvent(wsB, (e) => e.type === 'message:edited' && e.messageId === firstMsgEvent.message.id);
+        wsA.send(JSON.stringify({
+            type: 'message:edit',
+            messageId: firstMsgEvent.message.id,
+            body: 'Salut de pe Windows (editat)!'
+        }));
+        const editEvt = await editOnB;
+        assert.equal(editEvt.type, 'message:edited');
+        assert.equal(editEvt.body, 'Salut de pe Windows (editat)!');
+        assert.ok(editEvt.editedAt > 0);
         // Read receipt from B -> A sees status: 'read'
         const readOnA = waitForEvent(wsA, (e) => e.type === 'message:status' && e.status === 'read');
         wsB.send(JSON.stringify({ type: 'message:read', peerId: 'dev-pc' }));
@@ -118,8 +129,11 @@ test('Lan Messenger Server — 1-to-1 chat, reply, typing, receipts, and file st
             })
         });
         assert.equal(tooBigRes.status, 413);
-        // 6. Full file transfer lifecycle: init -> stream upload -> download -> complete -> auto-delete
+        // 6. Full RESUMABLE file transfer lifecycle: partial upload -> resume -> partial Range download -> complete -> auto-delete
         const payload = Buffer.from('Continut binar de test pentru Lan Messenger 1234567890'.repeat(200));
+        const splitAt = Math.floor(payload.length / 2);
+        const part1 = payload.subarray(0, splitAt);
+        const part2 = payload.subarray(splitAt);
         const initTransferRes = await fetch(`${baseUrl}/api/transfers/init`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
@@ -134,23 +148,48 @@ test('Lan Messenger Server — 1-to-1 chat, reply, typing, receipts, and file st
         assert.equal(initTransferRes.status, 201);
         const { transfer } = (await initTransferRes.json());
         assert.equal(transfer.category, 'document');
-        const readyEvtOnB = waitForEvent(wsB, (e) => e.type === 'transfer:update' && e.transfer.id === transfer.id && e.transfer.status === 'ready');
-        const uploadRes = await fetch(`${baseUrl}/api/transfers/${transfer.id}/content`, {
+        // Upload part 1 only -> server marks paused (206) and preserves .uploading
+        const part1Res = await fetch(`${baseUrl}/api/transfers/${transfer.id}/content`, {
             method: 'PUT',
-            headers: { 'Content-Type': 'application/octet-stream' },
-            body: payload
+            headers: { 'Content-Type': 'application/octet-stream', 'X-Upload-Offset': '0' },
+            body: part1
         });
-        assert.equal(uploadRes.status, 200);
+        assert.equal(part1Res.status, 206);
+        const statusRes = (await (await fetch(`${baseUrl}/api/transfers/${transfer.id}/status`)).json());
+        assert.equal(statusRes.uploadedBytes, part1.length);
+        assert.equal(statusRes.transfer.status, 'paused');
+        // Resume upload from exact offset -> server finalizes and marks ready!
+        const readyEvtOnB = waitForEvent(wsB, (e) => e.type === 'transfer:update' && e.transfer.id === transfer.id && e.transfer.status === 'ready');
+        const part2Res = await fetch(`${baseUrl}/api/transfers/${transfer.id}/content`, {
+            method: 'PUT',
+            headers: {
+                'Content-Type': 'application/octet-stream',
+                'X-Upload-Offset': String(statusRes.uploadedBytes)
+            },
+            body: part2
+        });
+        assert.equal(part2Res.status, 200);
         await readyEvtOnB;
-        // Verify file exists on disk before download
+        // Verify storage stats endpoint reports DB + uploads bytes accurately
+        const statsBefore = (await (await fetch(`${baseUrl}/api/storage/stats`)).json());
+        assert.ok(statsBefore.dbSizeBytes > 0);
+        assert.equal(statsBefore.uploadsSizeBytes, payload.length);
+        assert.equal(statsBefore.uploadsFileCount, 1);
+        // Resumable Range Download (part 1 + Range part 2) & verify exact bytes
+        const dlPart1Res = await fetch(`${baseUrl}/api/transfers/${transfer.id}/content`, {
+            headers: { Range: `bytes=0-${splitAt - 1}` }
+        });
+        assert.equal(dlPart1Res.status, 206);
+        const dlBuf1 = Buffer.from(await dlPart1Res.arrayBuffer());
+        const dlPart2Res = await fetch(`${baseUrl}/api/transfers/${transfer.id}/content`, {
+            headers: { Range: `bytes=${splitAt}-` }
+        });
+        assert.equal(dlPart2Res.status, 206);
+        const dlBuf2 = Buffer.from(await dlPart2Res.arrayBuffer());
+        assert.equal(Buffer.compare(Buffer.concat([dlBuf1, dlBuf2]), payload), 0);
+        // Confirm download -> file must be deleted from server disk & sender notified!
         const storedFilePath = path.join(config.uploadsDir, `${transfer.id}.bin`);
         assert.equal(fs.existsSync(storedFilePath), true);
-        // Download & verify exact bytes
-        const dlRes = await fetch(`${baseUrl}/api/transfers/${transfer.id}/content`);
-        assert.equal(dlRes.status, 200);
-        const downloadedBuf = Buffer.from(await dlRes.arrayBuffer());
-        assert.equal(Buffer.compare(downloadedBuf, payload), 0);
-        // Confirm download -> file must be deleted from server disk & sender notified!
         const doneOnA = waitForEvent(wsA, (e) => e.type === 'transfer:update' &&
             e.transfer.id === transfer.id &&
             e.transfer.status === 'downloaded');
@@ -160,6 +199,9 @@ test('Lan Messenger Server — 1-to-1 chat, reply, typing, receipts, and file st
         assert.equal(completeRes.status, 200);
         await doneOnA;
         assert.equal(fs.existsSync(storedFilePath), false, 'Fișierul trebuie șters de pe server după descărcare');
+        // Manual storage cleanup endpoint works cleanly
+        const cleanupRes = await fetch(`${baseUrl}/api/storage/cleanup`, { method: 'POST' });
+        assert.equal(cleanupRes.status, 200);
         // Subsequent download attempt must return 410 Gone
         const dlAgain = await fetch(`${baseUrl}/api/transfers/${transfer.id}/content`);
         assert.equal(dlAgain.status, 410);

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+- **Reluare transfer întrerupt (Resume):** suport nativ de reluare pentru fișiere mari (1–5 GB) atât la upload (`X-Upload-Offset` + `GET /api/transfers/:id/status`), cât și la download (`HTTP Range 206`) pe Windows, Android și Web.
+- **Indicator spațiu pe NUC:** card nou în *Setări → Clienți* care afișează dimensiunea bazei SQLite (`/data/lan_messenger.db`), spațiul ocupat în `/data/uploads` și buton rapid **Curăță fișiere expirate**.
+- **Editare mesaj trimis:** click dreapta pe propriile mesaje text → **Editează mesajul**, cu actualizare live pe ambele dispozitive și etichetă discretă *„editat”*.
+
 ## 1.0.5
 - Remediere detecție Android nativ (`isAndroidNativeHost` nu mai folosește apel opțional `.call()` pe obiectul JavaBridge, iar `LanAndroid` este atașat imediat în `onCreate`) — secțiunea **Rulează în fundal (Online permanent)** și **Setări baterie Android** apare acum imediat sub adresa serverului și pornește serviciul de fundal corect.
 - Avatarul afișează primele 2 caractere ale numelui (ex. `Vlad - Tel` → `VL`).

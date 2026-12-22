@@ -114,20 +114,79 @@ export async function createLanServer(config) {
         broadcastAll({ type: 'device:removed', deviceId });
         return true;
     }
+    async function getStorageStats() {
+        let dbSizeBytes = 0;
+        for (const suffix of ['', '-wal', '-shm']) {
+            try {
+                const st = await fsp.stat(config.dbPath + suffix);
+                dbSizeBytes += st.size;
+            }
+            catch {
+                // Optional WAL/SHM file may not exist
+            }
+        }
+        let uploadsSizeBytes = 0;
+        let uploadsFileCount = 0;
+        try {
+            const entries = await fsp.readdir(config.uploadsDir, { withFileTypes: true });
+            for (const ent of entries) {
+                if (!ent.isFile())
+                    continue;
+                try {
+                    const st = await fsp.stat(path.join(config.uploadsDir, ent.name));
+                    uploadsSizeBytes += st.size;
+                    uploadsFileCount++;
+                }
+                catch {
+                    // Ignore racing deletions
+                }
+            }
+        }
+        catch {
+            // Ignore missing uploads dir
+        }
+        const counts = db.getCountsForStats();
+        return {
+            dbSizeBytes,
+            uploadsSizeBytes,
+            uploadsFileCount,
+            partialUploadCount: counts.partialUploadCount,
+            expiredCount: counts.expiredCount,
+            totalMessages: counts.totalMessages,
+            totalDevices: counts.totalDevices,
+            retentionDays: config.retentionDays
+        };
+    }
     async function runCleanup() {
         const now = Date.now();
-        const staleUploadBefore = now - 2 * 60 * 60 * 1000; // 2 hours
+        const staleUploadBefore = now - 6 * 60 * 60 * 1000; // 6 hours for paused/stalled uploads
         const items = db.listExpiredOrStaleTransfers(now, staleUploadBefore);
         let cleaned = 0;
         for (const item of items) {
             await safeUnlink(item.storagePath);
             await safeUnlink(`${item.storagePath}.uploading`);
-            const nextStatus = item.status === 'uploading' ? 'failed' : 'expired';
+            const nextStatus = item.status === 'uploading' || item.status === 'paused' ? 'failed' : 'expired';
             const updated = db.updateTransferStatus(item.id, nextStatus);
             if (updated) {
                 notifyPeersOfTransfer(updated);
             }
             cleaned++;
+        }
+        // Remove orphan files on disk not linked to any active/paused/ready transfer
+        try {
+            const validNames = db.listActiveStorageFileNames();
+            const entries = await fsp.readdir(config.uploadsDir, { withFileTypes: true });
+            for (const ent of entries) {
+                if (!ent.isFile())
+                    continue;
+                if (!validNames.has(ent.name)) {
+                    await safeUnlink(path.join(config.uploadsDir, ent.name));
+                    cleaned++;
+                }
+            }
+        }
+        catch {
+            // Ignore
         }
         return cleaned;
     }
@@ -142,6 +201,16 @@ export async function createLanServer(config) {
         retentionDays: config.retentionDays,
         serverTime: Date.now()
     }));
+    fastify.get('/api/storage/stats', async () => {
+        return getStorageStats();
+    });
+    fastify.post('/api/storage/cleanup', async () => {
+        const before = await getStorageStats();
+        const cleanedCount = await runCleanup();
+        const after = await getStorageStats();
+        const freedBytes = Math.max(0, before.uploadsSizeBytes - after.uploadsSizeBytes);
+        return { ok: true, cleanedCount, freedBytes, stats: after };
+    });
     fastify.get('/api/devices', async (req) => {
         const selfId = req.query.deviceId ?? '';
         return {
@@ -244,23 +313,71 @@ export async function createLanServer(config) {
             message
         });
     });
-    // 2. Stream binary content straight to disk (supports up to 5 GB with ~0 MB RAM overhead)
+    // 2a. Query exact uploaded byte offset for resumable uploads
+    fastify.get('/api/transfers/:id/status', async (req, reply) => {
+        const transfer = db.getTransfer(req.params.id);
+        if (!transfer) {
+            return reply.code(404).send({ error: 'Transfer inexistent.' });
+        }
+        let uploadedBytes = transfer.bytesReceived;
+        if (transfer.status === 'uploading' || transfer.status === 'paused' || transfer.status === 'failed') {
+            try {
+                const st = await fsp.stat(`${transfer.storagePath}.uploading`);
+                uploadedBytes = st.size;
+            }
+            catch {
+                uploadedBytes = 0;
+            }
+        }
+        else if (transfer.status === 'ready') {
+            uploadedBytes = transfer.sizeBytes;
+        }
+        return {
+            transfer: toPublicTransfer(transfer),
+            uploadedBytes
+        };
+    });
+    // 2b. Stream binary content straight to disk with X-Upload-Offset resume support (up to 5 GB)
     fastify.put('/api/transfers/:id/content', async (req, reply) => {
         const transfer = db.getTransfer(req.params.id);
         if (!transfer) {
             return reply.code(404).send({ error: 'Transfer inexistent.' });
         }
-        if (transfer.status !== 'uploading') {
+        if (transfer.status !== 'uploading' && transfer.status !== 'paused' && transfer.status !== 'failed') {
             return reply.code(409).send({ error: `Transferul nu acceptă upload (stare: ${transfer.status}).` });
         }
         const tempPath = `${transfer.storagePath}.uploading`;
-        const writeStream = fs.createWriteStream(tempPath);
+        const requestedOffset = Math.max(0, Number(req.headers['x-upload-offset'] ?? 0) || 0);
+        let existingSize = 0;
+        try {
+            const st = await fsp.stat(tempPath);
+            existingSize = st.size;
+        }
+        catch {
+            existingSize = 0;
+        }
+        if (requestedOffset > 0 && requestedOffset !== existingSize) {
+            return reply.code(409).send({
+                error: 'Offset de reluare nealiniat.',
+                expectedOffset: existingSize
+            });
+        }
+        if (transfer.status !== 'uploading') {
+            const resumed = db.updateTransferStatus(transfer.id, 'uploading', {
+                bytesReceived: requestedOffset
+            });
+            if (resumed)
+                notifyPeersOfTransfer(resumed, 0);
+        }
+        const writeStream = fs.createWriteStream(tempPath, {
+            flags: requestedOffset > 0 ? 'a' : 'w'
+        });
         const sourceStream = req.raw;
-        let bytesReceived = 0;
+        let bytesReceived = requestedOffset;
         let aborted = false;
         let exceeded = false;
         let lastEmitTs = Date.now();
-        let lastEmitBytes = 0;
+        let lastEmitBytes = requestedOffset;
         const abortUpload = () => {
             aborted = true;
             writeStream.destroy();
@@ -309,14 +426,34 @@ export async function createLanServer(config) {
                 sourceStream.pipe(writeStream);
             });
             activeUploadAborts.delete(transfer.id);
-            // Re-check status in case cancelled concurrently
             const current = db.getTransfer(transfer.id);
             if (!current || current.status === 'cancelled') {
                 await safeUnlink(tempPath);
                 return reply.code(409).send({ error: 'Transfer anulat.' });
             }
+            // Check actual file size on disk — if incomplete (network dropped cleanly before EOF), pause for resume!
+            let finalDiskSize = bytesReceived;
+            try {
+                finalDiskSize = (await fsp.stat(tempPath)).size;
+            }
+            catch {
+                // Keep bytesReceived
+            }
+            if (transfer.sizeBytes > 0 && finalDiskSize < transfer.sizeBytes) {
+                const paused = db.updateTransferStatus(transfer.id, 'paused', {
+                    bytesReceived: finalDiskSize
+                });
+                if (paused)
+                    notifyPeersOfTransfer(paused, 0);
+                return reply.code(206).send({
+                    ok: false,
+                    resumable: true,
+                    uploadedBytes: finalDiskSize,
+                    transfer: paused ? toPublicTransfer(paused) : null
+                });
+            }
             await fsp.rename(tempPath, transfer.storagePath);
-            const ready = db.updateTransferStatus(transfer.id, 'ready', { bytesReceived });
+            const ready = db.updateTransferStatus(transfer.id, 'ready', { bytesReceived: finalDiskSize });
             if (ready) {
                 notifyPeersOfTransfer(ready, 0);
             }
@@ -327,19 +464,31 @@ export async function createLanServer(config) {
         }
         catch (err) {
             activeUploadAborts.delete(transfer.id);
-            await safeUnlink(tempPath);
             const current = db.getTransfer(transfer.id);
-            if (current && current.status !== 'cancelled') {
-                const nextStatus = aborted ? 'cancelled' : 'failed';
-                const updated = db.updateTransferStatus(transfer.id, nextStatus, { bytesReceived });
+            if (exceeded || !current || current.status === 'cancelled') {
+                await safeUnlink(tempPath);
+            }
+            else {
+                // Keep partial .uploading file on disk so transfer can be resumed!
+                let persistedBytes = bytesReceived;
+                try {
+                    persistedBytes = (await fsp.stat(tempPath)).size;
+                }
+                catch {
+                    persistedBytes = 0;
+                }
+                const nextStatus = persistedBytes > 0 ? 'paused' : aborted ? 'paused' : 'failed';
+                const updated = db.updateTransferStatus(transfer.id, nextStatus, {
+                    bytesReceived: persistedBytes
+                });
                 if (updated)
-                    notifyPeersOfTransfer(updated);
+                    notifyPeersOfTransfer(updated, 0);
             }
             if (exceeded) {
                 return reply.code(413).send({ error: 'Fișierul depășește limita maximă.' });
             }
             if (aborted) {
-                return reply.code(499).send({ error: 'Upload anulat.' });
+                return reply.code(499).send({ error: 'Upload întrerupt — poate fi reluat.' });
             }
             fastify.log.error(err, 'Eroare la upload streaming');
             return reply.code(500).send({ error: 'Eroare internă la salvarea fișierului.' });
@@ -390,9 +539,25 @@ export async function createLanServer(config) {
         const encodedName = encodeURIComponent(transfer.originalName).replace(/['()]/g, escape);
         const asciiFallback = transfer.originalName.replace(/[^\x20-\x7E]/g, '_');
         reply.header('Content-Type', transfer.mimeType || 'application/octet-stream');
-        reply.header('Content-Length', String(stat.size));
+        reply.header('Accept-Ranges', 'bytes');
         reply.header('Content-Disposition', `attachment; filename="${asciiFallback}"; filename*=UTF-8''${encodedName}`);
         reply.header('Cache-Control', 'no-store');
+        const rangeHeader = req.headers.range;
+        if (rangeHeader && stat.size > 0) {
+            const match = /^bytes=(\d+)-(\d*)$/.exec(rangeHeader.trim());
+            if (match) {
+                const start = Number(match[1]);
+                const end = match[2] ? Math.min(stat.size - 1, Number(match[2])) : stat.size - 1;
+                if (start >= 0 && start < stat.size && end >= start) {
+                    reply.code(206);
+                    reply.header('Content-Range', `bytes ${start}-${end}/${stat.size}`);
+                    reply.header('Content-Length', String(end - start + 1));
+                    return reply.send(fs.createReadStream(transfer.storagePath, { start, end }));
+                }
+                return reply.code(416).header('Content-Range', `bytes */${stat.size}`).send();
+            }
+        }
+        reply.header('Content-Length', String(stat.size));
         const stream = fs.createReadStream(transfer.storagePath);
         return reply.send(stream);
     });
@@ -588,6 +753,25 @@ export async function createLanServer(config) {
                     senderId: boundDeviceId,
                     isTyping: evt.type === 'typing:start'
                 });
+                return;
+            }
+            if (evt.type === 'message:edit') {
+                if (!evt.messageId || !evt.body?.trim())
+                    return;
+                const edited = db.editMessage(evt.messageId, boundDeviceId, evt.body, now);
+                if (!edited)
+                    return;
+                const editEvt = {
+                    type: 'message:edited',
+                    conversationKey: edited.conversationKey,
+                    messageId: evt.messageId,
+                    body: edited.body,
+                    editedAt: edited.editedAt
+                };
+                sendToDevice(edited.senderId, editEvt);
+                if (edited.recipientId !== edited.senderId) {
+                    sendToDevice(edited.recipientId, editEvt);
+                }
                 return;
             }
             if (evt.type === 'message:delete') {

@@ -31,7 +31,8 @@ export class LanDatabase {
         status TEXT NOT NULL,
         created_at INTEGER NOT NULL,
         delivered_at INTEGER,
-        read_at INTEGER
+        read_at INTEGER,
+        edited_at INTEGER
       );
 
       CREATE TABLE IF NOT EXISTS file_transfers (
@@ -60,6 +61,13 @@ export class LanDatabase {
       CREATE INDEX IF NOT EXISTS idx_transfers_status_expires
         ON file_transfers(status, expires_at);
     `);
+        // Non-destructive migration for existing SQLite databases created before v1.1.0
+        const cols = this.db
+            .prepare('PRAGMA table_info(messages)')
+            .all();
+        if (!cols.some((c) => c.name === 'edited_at')) {
+            this.db.exec('ALTER TABLE messages ADD COLUMN edited_at INTEGER');
+        }
     }
     close() {
         this.db.close();
@@ -313,9 +321,57 @@ export class LanDatabase {
         const rows = this.db
             .prepare(`SELECT * FROM file_transfers
          WHERE (status IN ('ready', 'downloading') AND expires_at < ?)
-            OR (status = 'uploading' AND created_at < ?)`)
+            OR (status IN ('uploading', 'paused') AND created_at < ?)`)
             .all(now, staleUploadBefore);
         return rows.map((r) => this.mapTransferRow(r));
+    }
+    listActiveStorageFileNames() {
+        const rows = this.db
+            .prepare(`SELECT id, status FROM file_transfers
+         WHERE status IN ('uploading', 'paused', 'ready', 'downloading')`)
+            .all();
+        const names = new Set();
+        for (const r of rows) {
+            names.add(`${r.id}.bin`);
+            names.add(`${r.id}.bin.uploading`);
+        }
+        return names;
+    }
+    getCountsForStats() {
+        const m = this.db.prepare('SELECT COUNT(*) as cnt FROM messages').get();
+        const d = this.db.prepare('SELECT COUNT(*) as cnt FROM devices').get();
+        const p = this.db
+            .prepare("SELECT COUNT(*) as cnt FROM file_transfers WHERE status IN ('uploading', 'paused')")
+            .get();
+        const e = this.db
+            .prepare("SELECT COUNT(*) as cnt FROM file_transfers WHERE status IN ('ready', 'downloading') AND expires_at < ?")
+            .get(Date.now());
+        return {
+            totalMessages: Number(m?.cnt ?? 0),
+            totalDevices: Number(d?.cnt ?? 0),
+            partialUploadCount: Number(p?.cnt ?? 0),
+            expiredCount: Number(e?.cnt ?? 0)
+        };
+    }
+    editMessage(messageId, requesterId, newBody, now) {
+        const row = this.db
+            .prepare('SELECT * FROM messages WHERE id = ?')
+            .get(messageId);
+        if (!row || row.sender_id !== requesterId || row.type !== 'text')
+            return null;
+        const trimmed = newBody.trim().slice(0, 8000);
+        if (!trimmed)
+            return null;
+        this.db
+            .prepare('UPDATE messages SET body = ?, edited_at = ? WHERE id = ?')
+            .run(trimmed, now, messageId);
+        return {
+            conversationKey: row.conversation_key,
+            senderId: row.sender_id,
+            recipientId: row.recipient_id,
+            body: trimmed,
+            editedAt: now
+        };
     }
     deleteMessage(messageId, requesterId) {
         const row = this.db
@@ -457,7 +513,8 @@ export class LanDatabase {
             status: row.status,
             createdAt: row.created_at,
             deliveredAt: row.delivered_at,
-            readAt: row.read_at
+            readAt: row.read_at,
+            editedAt: row.edited_at ?? null
         };
     }
     mapDeviceRow(row, online) {
