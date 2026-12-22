@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3
+- Remediere Android: eliminată adresa implicită greșită `http://localhost` (Capacitor) și implementată **descoperirea automată a serverului în LAN** (verifică `hass`, `hass.local`, `homeassistant.local` și scanează rapid subrețeaua Wi-Fi locală pe portul `8095` în ~1–2 secunde).
+- Adăugat butonul **Caută LAN** atât la prima pornire, cât și în **Setări** (disponibil pe Android și Windows).
+
 ## 1.0.2
 - Adăugat sistem complet de management al clienților/dispozitivelor: tab nou **Clienți** în Setări (listă completă Online/Offline, ID scurt, ultima activitate, număr mesaje, eliminare individuală și buton rapid **Elimină offline**).
 - Adăugată opțiunea **Elimină clientul (șterge definitiv)** direct din meniul contextual (click dreapta pe dispozitiv în sidebar), cu dialog de confirmare 100% custom și actualizare instant pe toate dispozitivele conectate.
