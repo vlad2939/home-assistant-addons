@@ -317,6 +317,45 @@ export class LanDatabase {
             .all(now, staleUploadBefore);
         return rows.map((r) => this.mapTransferRow(r));
     }
+    deleteMessage(messageId, requesterId) {
+        const row = this.db
+            .prepare('SELECT * FROM messages WHERE id = ?')
+            .get(messageId);
+        if (!row)
+            return null;
+        if (row.sender_id !== requesterId && row.recipient_id !== requesterId)
+            return null;
+        let storagePath = null;
+        if (row.transfer_id) {
+            const tr = this.getTransfer(row.transfer_id);
+            if (tr)
+                storagePath = tr.storagePath;
+            this.db.prepare('DELETE FROM file_transfers WHERE id = ?').run(row.transfer_id);
+        }
+        this.db.prepare('UPDATE messages SET reply_to_id = NULL WHERE reply_to_id = ?').run(messageId);
+        this.db.prepare('DELETE FROM messages WHERE id = ?').run(messageId);
+        return {
+            conversationKey: row.conversation_key,
+            senderId: row.sender_id,
+            recipientId: row.recipient_id,
+            storagePath
+        };
+    }
+    clearConversation(selfId, peerId) {
+        const conversationKey = makeConversationKey(selfId, peerId);
+        const trRows = this.db
+            .prepare(`SELECT t.storage_path FROM file_transfers t
+         INNER JOIN messages m ON m.transfer_id = t.id
+         WHERE m.conversation_key = ?`)
+            .all(conversationKey);
+        const storagePaths = trRows.map((r) => r.storage_path).filter(Boolean);
+        this.db
+            .prepare(`DELETE FROM file_transfers
+         WHERE id IN (SELECT transfer_id FROM messages WHERE conversation_key = ? AND transfer_id IS NOT NULL)`)
+            .run(conversationKey);
+        this.db.prepare('DELETE FROM messages WHERE conversation_key = ?').run(conversationKey);
+        return { conversationKey, storagePaths };
+    }
     hydrateMessage(row) {
         let replyTo = null;
         if (row.reply_to_id) {

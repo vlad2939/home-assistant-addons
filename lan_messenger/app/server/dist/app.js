@@ -537,6 +537,45 @@ export async function createLanServer(config) {
                     senderId: boundDeviceId,
                     isTyping: evt.type === 'typing:start'
                 });
+                return;
+            }
+            if (evt.type === 'message:delete') {
+                if (!evt.messageId)
+                    return;
+                const deleted = db.deleteMessage(evt.messageId, boundDeviceId);
+                if (!deleted)
+                    return;
+                if (deleted.storagePath) {
+                    void safeUnlink(deleted.storagePath);
+                    void safeUnlink(`${deleted.storagePath}.uploading`);
+                }
+                const delEvt = {
+                    type: 'message:deleted',
+                    conversationKey: deleted.conversationKey,
+                    messageId: evt.messageId
+                };
+                sendToDevice(deleted.senderId, delEvt);
+                if (deleted.recipientId !== deleted.senderId) {
+                    sendToDevice(deleted.recipientId, delEvt);
+                }
+                return;
+            }
+            if (evt.type === 'conversation:clear') {
+                if (!evt.peerId)
+                    return;
+                const cleared = db.clearConversation(boundDeviceId, evt.peerId);
+                for (const sp of cleared.storagePaths) {
+                    void safeUnlink(sp);
+                    void safeUnlink(`${sp}.uploading`);
+                }
+                const clearEvt = {
+                    type: 'conversation:cleared',
+                    conversationKey: cleared.conversationKey
+                };
+                sendToDevice(boundDeviceId, clearEvt);
+                if (evt.peerId !== boundDeviceId) {
+                    sendToDevice(evt.peerId, clearEvt);
+                }
             }
         });
         ws.on('close', () => {

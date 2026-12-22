@@ -14,11 +14,11 @@ COPY run.sh /run.sh
 RUN chmod a+x /run.sh
 
 ENV NODE_ENV=production
-ENV PORT=8086
+ENV PORT=8095
 ENV HOST=0.0.0.0
 ENV DATA_DIR=/data
 ENV STATIC_DIR=/app/public
 
-EXPOSE 8086
+EXPOSE 8095
 
 CMD [ "/run.sh" ]

@@ -18,6 +18,6 @@ Server local pentru aplicația **Lan Messenger** (chat 1-la-1 în timp real și 
 | `log_level` | `info` | Nivelul de logare (`debug`, `info`, `warn`, `error`). |
 
 ## Conectare clienți
-- **Browser / PWA (PC, Android):** `http://<IP_HOME_ASSISTANT>:8086` (ex. `http://hass:8086`)
-- **Client Windows 10/11 Portabil (`LanMessenger.exe`):** introduceți `http://hass:8086` în setări
-- **Client Android (`.apk`):** introduceți `http://hass:8086` la prima pornire
+- **Browser / PWA (PC, Android):** `http://<IP_HOME_ASSISTANT>:8095` (ex. `http://hass:8095`)
+- **Client Windows 10/11 Portabil (`LanMessenger.exe`):** introduceți `http://hass:8095` în setări
+- **Client Android (`.apk`):** introduceți `http://hass:8095` la prima pornire

@@ -15,7 +15,7 @@ function readHaOptions() {
 }
 export function loadConfig(overrides = {}) {
     const haOpts = readHaOptions();
-    const port = overrides.port ?? Number(process.env.PORT ?? 8086);
+    const port = overrides.port ?? Number(process.env.PORT ?? 8095);
     const host = overrides.host ?? process.env.HOST ?? '0.0.0.0';
     const dataDir = overrides.dataDir ?? path.resolve(process.env.DATA_DIR ?? path.join(process.cwd(), 'data'));
     const uploadsDir = overrides.uploadsDir ?? path.join(dataDir, 'uploads');
@@ -50,7 +50,7 @@ export function loadConfig(overrides = {}) {
         maxFileSizeBytes,
         retentionDays,
         logLevel,
-        version: '1.0.0'
+        version: '1.0.1'
     };
 }
 //# sourceMappingURL=config.js.map

@@ -66,6 +66,16 @@ export declare class LanDatabase {
         downloadedAt?: number | null;
     }): StoredTransferRecord | null;
     listExpiredOrStaleTransfers(now: number, staleUploadBefore: number): StoredTransferRecord[];
+    deleteMessage(messageId: string, requesterId: string): {
+        conversationKey: string;
+        senderId: string;
+        recipientId: string;
+        storagePath: string | null;
+    } | null;
+    clearConversation(selfId: string, peerId: string): {
+        conversationKey: string;
+        storagePaths: string[];
+    };
     private hydrateMessage;
     private mapDeviceRow;
     private mapTransferRow;

@@ -107,6 +107,12 @@ export type ClientWsEvent = {
     type: 'typing:stop';
     recipientId: string;
 } | {
+    type: 'message:delete';
+    messageId: string;
+} | {
+    type: 'conversation:clear';
+    peerId: string;
+} | {
     type: 'ping';
     ts: number;
 };
@@ -138,6 +144,13 @@ export type ServerWsEvent = {
     type: 'transfer:update';
     transfer: FileTransferInfo;
     speedBps?: number;
+} | {
+    type: 'message:deleted';
+    conversationKey: string;
+    messageId: string;
+} | {
+    type: 'conversation:cleared';
+    conversationKey: string;
 } | {
     type: 'pong';
     ts: number;
