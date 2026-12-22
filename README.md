@@ -49,7 +49,7 @@ https://github.com/vlad2939/home-assistant-addons
 | YT Downloader | `yt-downloader-addon` | `yt_downloader` | `4.0.4` | Da | `3000` | Stabil |
 | Gustos | `gustos` | `gustos` | `2.0.1` | Nu | `8099` | Stabil |
 | File Server | `file_server` | `file_server` | `2.5.0` | Nu | `8085` | Stabil |
-| Lan Messenger | `lan_messenger` | `lan_messenger` | `1.0.4` | Da | `8095` | Nou |
+| Lan Messenger | `lan_messenger` | `lan_messenger` | `1.0.5` | Da | `8095` | Nou |
 
 Legendă:
 
@@ -112,7 +112,7 @@ Detalii:
 
 - folder: `ha-webserver`;
 - slug: `full_web_server`;
-- versiune: `1.0.4`;
+- versiune: `1.0.5`;
 - ingress: activ;
 - port intern: `80`;
 - port extern implicit: `8080`;
@@ -127,7 +127,7 @@ Detalii:
 
 - folder: `ha-wordpress-addon`;
 - slug: `wordpress_full`;
-- versiune: `1.0.4`;
+- versiune: `1.0.5`;
 - port intern: `80`;
 - port extern implicit: `8090`;
 - folder WordPress: `/share/wordpress`;
@@ -210,7 +210,7 @@ Detalii:
 
 - folder: `lan_messenger`;
 - slug: `lan_messenger`;
-- versiune: `1.0.4`;
+- versiune: `1.0.5`;
 - ingress: activ (disponibil și direct din bara laterală Home Assistant);
 - port intern: `8095`;
 - port extern implicit: `8095`;
