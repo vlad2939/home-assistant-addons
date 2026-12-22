@@ -1,0 +1,9 @@
+{
+  "name": "lan-messenger-addon",
+  "private": true,
+  "version": "1.0.0",
+  "workspaces": [
+    "shared",
+    "server"
+  ]
+}

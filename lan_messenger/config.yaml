@@ -1,0 +1,28 @@
+name: "Lan Messenger"
+description: "Chat 1-la-1 în timp real și transfer rapid de fișiere în rețeaua locală (până la 5 GB)."
+version: "1.0.0"
+slug: "lan_messenger"
+url: "https://github.com/vlad2939/home-assistant-addons"
+init: false
+arch:
+  - amd64
+  - aarch64
+startup: services
+boot: auto
+ingress: true
+ingress_port: 8086
+panel_icon: "mdi:message-arrow-left-outline"
+panel_title: "Lan Messenger"
+ports:
+  8086/tcp: 8086
+ports_description:
+  8086/tcp: "Interfață Web/PWA, WebSocket și transfer fișiere LAN (HTTP)"
+webui: "http://[HOST]:[PORT:8086]"
+options:
+  max_file_size_gb: 5
+  file_retention_days: 7
+  log_level: "info"
+schema:
+  max_file_size_gb: "int(1,50)"
+  file_retention_days: "int(1,90)"
+  log_level: "list(debug|info|warn|error)"

@@ -48,7 +48,8 @@ https://github.com/vlad2939/home-assistant-addons
 | MyTube Playlist | `mytubeplaylist-addon` | `mytubeplaylist` | `3.0.1` | Da | `3000` | Stabil |
 | YT Downloader | `yt-downloader-addon` | `yt_downloader` | `4.0.4` | Da | `3000` | Stabil |
 | Gustos | `gustos` | `gustos` | `2.0.1` | Nu | `8099` | Stabil |
-| File Server | `file_server` | `file_server` | `2.5.0` | Nu | `8085` | Nou |
+| File Server | `file_server` | `file_server` | `2.5.0` | Nu | `8085` | Stabil |
+| Lan Messenger | `lan_messenger` | `lan_messenger` | `1.0.0` | Da | `8086` | Nou |
 
 Legendă:
 
@@ -201,6 +202,24 @@ Detalii:
 
 Adresa de acces în rețeaua locală: `http://IP-UL-HOME-ASSISTANT:8085`.
 
+### Lan Messenger
+
+Server local pentru chat 1-la-1 în timp real și transfer rapid de fișiere în rețeaua locală (până la 5 GB), cu interfață Web/PWA 100% custom și clienți dedicați pentru Windows 10/11 (portabil, System Tray + MiniChat) și Android 12+ (`.apk`).
+
+Detalii:
+
+- folder: `lan_messenger`;
+- slug: `lan_messenger`;
+- versiune: `1.0.0`;
+- ingress: activ (disponibil și direct din bara laterală Home Assistant);
+- port intern: `8086`;
+- port extern implicit: `8086`;
+- date persistente: `/data/lan_messenger.db` (SQLite) și `/data/uploads` (stocare temporară cu ștergere automată imediat după descărcare și expirare de siguranță configurabilă, implicit 7 zile);
+- funcționalități: chat 1-la-1 prin WebSocket (Reply, indicator „scrie...”, confirmări ✓/✓✓), transfer streaming fișiere până la 5 GB (documente, poze, video, arhive), teme Obsidian Dark & Ceramic Light cu 5 culori de accent;
+- fișiere principale: `app/server/`, `app/shared/`, `app/public/`, `icon.png`, `logo.png`, `config.yaml`, `Dockerfile`, `run.sh`, `DOCS.md`, `CHANGELOG.md`.
+
+Adresa de acces în rețeaua locală: `http://IP-UL-HOME-ASSISTANT:8086`.
+
 ## Structura Repository-ului
 
 ```text
@@ -248,6 +267,18 @@ home-assistant-addons/
     config.yaml
     Dockerfile
     README.md
+    ...
+
+  file_server/
+    config.yaml
+    Dockerfile
+    ...
+
+  lan_messenger/
+    config.yaml
+    Dockerfile
+    run.sh
+    app/
     ...
 ```
 
@@ -357,7 +388,8 @@ Pentru acest repository, testarea manuală principală ar trebui să acopere:
 - `car-cost-dashboard` cu date persistente în `/data/car-cost-dashboard`;
 - `home-cost-dashboard` cu baza `database.json`;
 - `yt-downloader-addon` cu descărcare reală de test.
-- `gustos` cu rețete și poze persistente după restart, acces pe portul `8099` și backup/restaurare.
+- `gustos` cu rețete și poze persistente după restart, acces pe portul `8099` și backup/restaurare;
+- `lan_messenger` cu chat 1-la-1 prin WebSocket, transfer și ștergere automată de fișiere, acces pe portul `8086` și Ingress.
 
 ## Note Importante
 
