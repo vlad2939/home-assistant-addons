@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.2
+- Adăugat sistem complet de management al clienților/dispozitivelor: tab nou **Clienți** în Setări (listă completă Online/Offline, ID scurt, ultima activitate, număr mesaje, eliminare individuală și buton rapid **Elimină offline**).
+- Adăugată opțiunea **Elimină clientul (șterge definitiv)** direct din meniul contextual (click dreapta pe dispozitiv în sidebar), cu dialog de confirmare 100% custom și actualizare instant pe toate dispozitivele conectate.
+
 ## 1.0.1
 - Port implicit actualizat la `8095`.
 - Suport ștergere mesaj individual și curățare istoric conversație din meniul contextual.

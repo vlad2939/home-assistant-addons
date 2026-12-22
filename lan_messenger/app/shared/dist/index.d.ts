@@ -13,6 +13,8 @@ export interface DeviceInfo {
     deviceType: DeviceType;
     online: boolean;
     lastSeenAt: number;
+    createdAt?: number;
+    messageCount?: number;
     unreadCount?: number;
     lastMessagePreview?: string;
     lastMessageAt?: number;
@@ -113,6 +115,9 @@ export type ClientWsEvent = {
     type: 'conversation:clear';
     peerId: string;
 } | {
+    type: 'device:delete';
+    deviceId: string;
+} | {
     type: 'ping';
     ts: number;
 };
@@ -151,6 +156,9 @@ export type ServerWsEvent = {
 } | {
     type: 'conversation:cleared';
     conversationKey: string;
+} | {
+    type: 'device:removed';
+    deviceId: string;
 } | {
     type: 'pong';
     ts: number;

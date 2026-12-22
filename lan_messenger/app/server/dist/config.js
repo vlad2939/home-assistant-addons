@@ -50,7 +50,7 @@ export function loadConfig(overrides = {}) {
         maxFileSizeBytes,
         retentionDays,
         logLevel,
-        version: '1.0.1'
+        version: '1.0.2'
     };
 }
 //# sourceMappingURL=config.js.map

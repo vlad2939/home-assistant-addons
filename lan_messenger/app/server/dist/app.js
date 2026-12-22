@@ -90,6 +90,30 @@ export async function createLanServer(config) {
             // File may already be deleted
         }
     }
+    async function removeDeviceCompletely(deviceId) {
+        const res = db.deleteDeviceCascade(deviceId);
+        if (!res.deleted)
+            return false;
+        for (const sp of res.storagePaths) {
+            await safeUnlink(sp);
+            await safeUnlink(`${sp}.uploading`);
+        }
+        // Close any active sockets for that device
+        const activeSet = socketsByDevice.get(deviceId);
+        if (activeSet) {
+            socketsByDevice.delete(deviceId);
+            for (const sock of activeSet) {
+                try {
+                    sock.close(4001, 'Dispozitiv eliminat din sistem');
+                }
+                catch {
+                    // Ignore
+                }
+            }
+        }
+        broadcastAll({ type: 'device:removed', deviceId });
+        return true;
+    }
     async function runCleanup() {
         const now = Date.now();
         const staleUploadBefore = now - 2 * 60 * 60 * 1000; // 2 hours
@@ -123,6 +147,33 @@ export async function createLanServer(config) {
         return {
             devices: db.listDevicesForUser(selfId, getOnlineIds())
         };
+    });
+    fastify.get('/api/devices/all', async () => {
+        return {
+            devices: db.listAllDevicesWithStats(getOnlineIds())
+        };
+    });
+    fastify.delete('/api/devices/:id', async (req, reply) => {
+        const removed = await removeDeviceCompletely(req.params.id);
+        if (!removed) {
+            return reply.code(404).send({ error: 'Dispozitiv inexistent.' });
+        }
+        return { ok: true, deviceId: req.params.id };
+    });
+    fastify.post('/api/devices/prune-offline', async (req) => {
+        const days = Number(req.body?.olderThanDays ?? 0);
+        const excludeId = req.body?.excludeDeviceId;
+        const olderThanTs = Number.isFinite(days) && days > 0 ? Date.now() - days * 24 * 60 * 60 * 1000 : undefined;
+        const targets = db
+            .listOfflineDeviceIds(getOnlineIds(), olderThanTs)
+            .filter((id) => !excludeId || id !== excludeId);
+        const removedIds = [];
+        for (const id of targets) {
+            if (await removeDeviceCompletely(id)) {
+                removedIds.push(id);
+            }
+        }
+        return { ok: true, removedCount: removedIds.length, removedIds };
     });
     fastify.get('/api/conversations/:peerId/messages', async (req, reply) => {
         const selfId = req.query.deviceId;
@@ -576,6 +627,12 @@ export async function createLanServer(config) {
                 if (evt.peerId !== boundDeviceId) {
                     sendToDevice(evt.peerId, clearEvt);
                 }
+                return;
+            }
+            if (evt.type === 'device:delete') {
+                if (!evt.deviceId || evt.deviceId === boundDeviceId)
+                    return;
+                void removeDeviceCompletely(evt.deviceId);
             }
         });
         ws.on('close', () => {

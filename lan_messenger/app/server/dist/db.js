@@ -356,6 +356,65 @@ export class LanDatabase {
         this.db.prepare('DELETE FROM messages WHERE conversation_key = ?').run(conversationKey);
         return { conversationKey, storagePaths };
     }
+    listAllDevicesWithStats(onlineIds) {
+        const rows = this.db
+            .prepare('SELECT * FROM devices ORDER BY last_seen_at DESC')
+            .all();
+        const countStmt = this.db.prepare(`SELECT COUNT(*) as cnt FROM messages WHERE sender_id = ? OR recipient_id = ?`);
+        const list = rows.map((row) => {
+            const c = countStmt.get(row.id, row.id);
+            return {
+                ...this.mapDeviceRow(row, onlineIds.has(row.id)),
+                createdAt: row.created_at,
+                messageCount: Number(c?.cnt ?? 0)
+            };
+        });
+        list.sort((a, b) => {
+            if (a.online !== b.online)
+                return a.online ? -1 : 1;
+            return b.lastSeenAt - a.lastSeenAt;
+        });
+        return list;
+    }
+    deleteDeviceCascade(deviceId) {
+        const existing = this.db
+            .prepare('SELECT id FROM devices WHERE id = ?')
+            .get(deviceId);
+        if (!existing) {
+            return { deleted: false, storagePaths: [] };
+        }
+        const trRows = this.db
+            .prepare(`SELECT storage_path FROM file_transfers
+         WHERE sender_id = ? OR recipient_id = ?`)
+            .all(deviceId, deviceId);
+        const storagePaths = trRows.map((r) => r.storage_path).filter(Boolean);
+        this.db
+            .prepare('DELETE FROM file_transfers WHERE sender_id = ? OR recipient_id = ?')
+            .run(deviceId, deviceId);
+        this.db
+            .prepare(`UPDATE messages SET reply_to_id = NULL
+         WHERE reply_to_id IN (SELECT id FROM messages WHERE sender_id = ? OR recipient_id = ?)`)
+            .run(deviceId, deviceId);
+        this.db
+            .prepare('DELETE FROM messages WHERE sender_id = ? OR recipient_id = ?')
+            .run(deviceId, deviceId);
+        this.db.prepare('DELETE FROM devices WHERE id = ?').run(deviceId);
+        return { deleted: true, storagePaths };
+    }
+    listOfflineDeviceIds(onlineIds, olderThanTs) {
+        const rows = this.db
+            .prepare('SELECT id, last_seen_at FROM devices')
+            .all();
+        return rows
+            .filter((r) => {
+            if (onlineIds.has(r.id))
+                return false;
+            if (olderThanTs !== undefined && r.last_seen_at > olderThanTs)
+                return false;
+            return true;
+        })
+            .map((r) => r.id);
+    }
     hydrateMessage(row) {
         let replyTo = null;
         if (row.reply_to_id) {

@@ -76,6 +76,12 @@ export declare class LanDatabase {
         conversationKey: string;
         storagePaths: string[];
     };
+    listAllDevicesWithStats(onlineIds: Set<string>): DeviceInfo[];
+    deleteDeviceCascade(deviceId: string): {
+        deleted: boolean;
+        storagePaths: string[];
+    };
+    listOfflineDeviceIds(onlineIds: Set<string>, olderThanTs?: number): string[];
     private hydrateMessage;
     private mapDeviceRow;
     private mapTransferRow;

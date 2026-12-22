@@ -163,8 +163,36 @@ test('Lan Messenger Server — 1-to-1 chat, reply, typing, receipts, and file st
         // Subsequent download attempt must return 410 Gone
         const dlAgain = await fetch(`${baseUrl}/api/transfers/${transfer.id}/content`);
         assert.equal(dlAgain.status, 410);
-        wsA.close();
+        // 7. Delete single message & clear conversation
+        const deletedOnB = waitForEvent(wsB, (e) => e.type === 'message:deleted' && e.messageId === firstMsgEvent.message.id);
+        wsA.send(JSON.stringify({ type: 'message:delete', messageId: firstMsgEvent.message.id }));
+        await deletedOnB;
+        const clearedOnB = waitForEvent(wsB, (e) => e.type === 'conversation:cleared');
+        wsA.send(JSON.stringify({ type: 'conversation:clear', peerId: 'dev-phone' }));
+        await clearedOnB;
+        const afterClearRes = await fetch(`${baseUrl}/api/conversations/dev-phone/messages?deviceId=dev-pc`);
+        const afterClear = (await afterClearRes.json());
+        assert.equal(afterClear.messages.length, 0);
+        // 8. Client/Device management: disconnect B -> verify in /api/devices/all -> prune offline
         wsB.close();
+        await new Promise((r) => setTimeout(r, 120));
+        const allBefore = (await (await fetch(`${baseUrl}/api/devices/all`)).json());
+        assert.equal(allBefore.devices.length, 2);
+        assert.equal(allBefore.devices.find((d) => d.id === 'dev-phone')?.online, false);
+        const removedOnA = waitForEvent(wsA, (e) => e.type === 'device:removed' && e.deviceId === 'dev-phone');
+        const pruneRes = await fetch(`${baseUrl}/api/devices/prune-offline`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ olderThanDays: 0, excludeDeviceId: 'dev-pc' })
+        });
+        assert.equal(pruneRes.status, 200);
+        const pruneData = (await pruneRes.json());
+        assert.equal(pruneData.removedCount, 1);
+        assert.deepEqual(pruneData.removedIds, ['dev-phone']);
+        await removedOnA;
+        const allAfter = (await (await fetch(`${baseUrl}/api/devices/all`)).json());
+        assert.equal(allAfter.devices.length, 1);
+        wsA.close();
     }
     finally {
         await server.stop();
